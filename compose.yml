@@ -1,0 +1,94 @@
+services:
+  # Service responsible for running the Nginx reverse proxy server
+  web:
+    build:
+      context: ./docker/nginx
+      dockerfile: Dockerfile
+      target: development-run-stage
+    container_name: djansin_web
+    env_file:
+      - ./envs/.env.nginx
+    depends_on:
+      - api
+    restart: always
+    volumes:
+      - api_staticfiles:/assets/static
+      - api_mediafiles:/assets/media
+    networks:
+      - dsnet
+    ports:
+      - "9000:80" # Exposes port 8085 on the host machine and maps it to port 80 on the container.
+
+  # Service responsible for running the Django application server
+  api:
+    build:
+      context: .
+      dockerfile: ./docker/django/Dockerfile
+      target: development-run-stage
+      args:
+        - BUILD_ENVIRONMENT=development
+        - WORK_DIRECTORY=/app
+    container_name: djansin_api
+    environment:
+      - PROJECT_NAME=config
+      - WORK_DIRECTORY=/app
+      - APPS_DIRECTORY=/app/apps
+      - PYTHONUSERBASE=/packages
+    env_file:
+      - ./envs/.env.api
+      - ./envs/.env.db
+    command: "yarsin runserver"
+    depends_on:
+      - db
+    volumes:
+      - .:/app:z
+      - ./docker/django/scripts/sources:/usr/local/bin/sources:z
+      - api_staticfiles:/assets/static
+      - api_mediafiles:/assets/media
+      - api_packages:/packages
+    networks:
+      - dsnet
+    expose:
+      - "8000" # Exposes port 8000 on the container.
+
+  # Service for pgAdmin, a web-based administration tool for managing PostgreSQL databases
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: djansin_pgadmin
+    env_file:
+      - ./envs/.env.pgadmin
+    depends_on:
+      - db
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    networks:
+      - dsnet
+    expose:
+      - "80" # Exposes port 80 on the container.
+
+  # Service responsible for running the PostgreSQL database server
+  db:
+    build:
+      context: ./docker/postgres
+      dockerfile: Dockerfile
+      target: development-run-stage
+    container_name: djansin_db
+    env_file:
+      - ./envs/.env.db
+    volumes:
+      - ./docker/postgres/initdb:/docker-entrypoint-initdb.d/
+      - ./backups:/backups
+      - db_data:/var/lib/postgresql/data
+    networks:
+      - dsnet
+
+networks:
+  dsnet:
+    driver: bridge # Specifies the driver for the dsnet network.
+
+volumes:
+  db_data: {} # Defines the db_data volume.
+  api_staticfiles: {} # Defines the api_staticfiles volume.
+  api_mediafiles: {} # Defines the api_mediafiles volume.
+  api_packages: {}
+  pgadmin_data: {} # Define volume for pgAdmin

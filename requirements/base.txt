@@ -1,0 +1,3 @@
+## Building Powerful Web Applications with Django and Environment Variable Management
+Django==5.2.8                           # A powerful web framework for building complex websites and web applications using Python.
+django-environ==0.12.0                  # A tool for managing environment variables in Django projects.
